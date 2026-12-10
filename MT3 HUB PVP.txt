@@ -1,0 +1,1546 @@
+--[[
+    ═══════════════════════════════════════════════════════════
+    MT3 HUB - PVP + CAMLOCK EDITION (FINAL v2.0)
+    By: MT3 MG DE ENGENHEIRO AND ZYXX👑
+    Discord: https://discord.gg/aY5w3P5YF
+    ═══════════════════════════════════════════════════════════
+]]
+
+local function safe(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then
+        warn("[MT3 HUB ERROR] " .. tostring(err))
+    end
+    return ok, err
+end
+
+-- SERVICES
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local TextService = game:GetService("TextService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local Player = Players.LocalPlayer
+local playerGui = Player:WaitForChild("PlayerGui")
+
+local function getGuiParent()
+    if type(gethui) == "function" then
+        local ok, hui = pcall(gethui)
+        if ok and hui then return hui end
+    end
+    return playerGui
+end
+
+local DISCORD_LINK = "https://discord.gg/aY5w3P5YF"
+
+safe(function()
+    local parent = getGuiParent()
+    local old = parent:FindFirstChild("MT3_hub_Core")
+    if old then old:Destroy() end
+    local oldModal = parent:FindFirstChild("MT3_DiscordModal")
+    if oldModal then oldModal:Destroy() end
+    local old2 = playerGui:FindFirstChild("MT3_hub_Core")
+    if old2 then old2:Destroy() end
+end)
+
+-- SOUND
+local function PlaySound(id, vol)
+    safe(function()
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. tostring(id)
+        s.Volume = vol or 0.4
+        s.Parent = SoundService
+        s:Play()
+        task.delay(2, function() safe(function() s:Destroy() end) end)
+    end)
+end
+
+-- COLORS
+local ACCENT = Color3.fromRGB(255, 0, 0)
+local ACCENT_DARK = Color3.fromRGB(120, 0, 0)
+local ACCENT_DARKER = Color3.fromRGB(45, 0, 0)
+local PANEL = Color3.fromRGB(16, 16, 18)
+local PANEL_2 = Color3.fromRGB(20, 20, 24)
+local TEXT = Color3.fromRGB(255, 242, 242)
+
+local MAIN_W = 430
+local MAIN_H = 276
+
+-- HELPERS
+local function round(obj, r)
+    local c = obj:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+    c.CornerRadius = r or UDim.new(0, 10)
+    c.Parent = obj
+    return c
+end
+
+local function addStroke(obj, thickness, transparency, color)
+    local s = obj:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+    s.Thickness = thickness or 1
+    s.Transparency = transparency or 0
+    s.Color = color or ACCENT
+    s.Parent = obj
+    return s
+end
+
+local function addGradient(obj, colors, rotation)
+    local g = obj:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
+    g.Rotation = rotation or 0
+    g.Color = colors
+    g.Parent = obj
+    return g
+end
+
+local function styleText(obj)
+    if not obj then return end
+    if obj:IsA("TextBox") then obj.TextColor3 = TEXT return end
+    if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+        obj.TextColor3 = TEXT
+        safe(function()
+            local g = obj:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
+            g.Rotation = 0
+            g.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 120, 120)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
+            })
+            g.Parent = obj
+        end)
+    end
+end
+
+local function applyPanel(obj, radius, strokeTransparency)
+    obj.BorderSizePixel = 0
+    obj.BackgroundColor3 = PANEL
+    round(obj, UDim.new(0, radius or 14))
+    addStroke(obj, 1.2, strokeTransparency or 0.2, ACCENT)
+    safe(function()
+        local g = addGradient(obj, ColorSequence.new({
+            ColorSequenceKeypoint.new(0, ACCENT_DARK),
+            ColorSequenceKeypoint.new(0.25, ACCENT_DARKER),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(28, 28, 32)),
+            ColorSequenceKeypoint.new(0.8, ACCENT_DARKER),
+            ColorSequenceKeypoint.new(1, ACCENT_DARK)
+        }), 0)
+        g.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.08),
+            NumberSequenceKeypoint.new(1, 0.02)
+        })
+    end)
+end
+
+local function getChipSize(labelText, fontSize, maxWidth)
+    local ok, bounds = pcall(function()
+        return TextService:GetTextSize(labelText, fontSize, Enum.Font.GothamSemibold, Vector2.new(1000, 1000))
+    end)
+    if not ok or not bounds then bounds = Vector2.new(100, 20) end
+    local width = math.clamp(bounds.X + 46, 92, maxWidth)
+    local wrapped = bounds.X + 46 > maxWidth
+    local height = wrapped and math.clamp(bounds.Y + 18, 30, 48) or 30
+    return width, height, wrapped
+end
+
+-- ============================================================
+-- OPEN URL (Fix Discord)
+-- ============================================================
+local function openDiscordLink()
+    local opened = false
+
+    -- openbrowser (Wave/Synapse)
+    pcall(function()
+        if type(openbrowser) == "function" then
+            openbrowser(DISCORD_LINK)
+            opened = true
+        end
+    end)
+    if opened then return true end
+
+    pcall(function()
+        if syn and type(syn.openbrowser) == "function" then
+            syn.openbrowser(DISCORD_LINK)
+            opened = true
+        end
+    end)
+    if opened then return true end
+
+    pcall(function()
+        if type(openbrowser) == "function" then
+            openbrowser(DISCORD_LINK)
+            opened = true
+        end
+    end)
+    if opened then return true end
+
+    -- Fallback clipboard
+    pcall(function() if setclipboard then setclipboard(DISCORD_LINK) end end)
+    return false
+end
+
+local function copyDiscordLink()
+    local ok = false
+    pcall(function()
+        if setclipboard then
+            setclipboard(DISCORD_LINK)
+            ok = true
+        end
+    end)
+    if not ok then
+        pcall(function()
+            local box = Instance.new("TextBox")
+            box.Text = DISCORD_LINK
+            box.Parent = getGuiParent()
+            box:CaptureFocus()
+            task.delay(0.3, function()
+                if setclipboard then setclipboard(DISCORD_LINK) end
+                if box then box:Destroy() end
+            end)
+            ok = true
+        end)
+    end
+    return ok
+end
+
+-- ============================================================
+-- SCREENGUI
+-- ============================================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MT3_hub_Core"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 999
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = getGuiParent()
+
+-- ============================================================
+-- TOGGLE MT3
+-- ============================================================
+local toggleBack = Instance.new("Frame")
+toggleBack.Name = "MT3_ToggleBtn"
+toggleBack.Size = UDim2.new(0, 58, 0, 58)
+toggleBack.Position = UDim2.new(0, 8, 0.5, -29)
+toggleBack.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+toggleBack.BackgroundTransparency = 0.58
+toggleBack.BorderSizePixel = 0
+toggleBack.Parent = ScreenGui
+round(toggleBack, UDim.new(0, 16))
+addStroke(toggleBack, 1.5, 0.26, Color3.fromRGB(255, 120, 120))
+addGradient(toggleBack, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(84, 10, 10)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(30, 30, 36)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(130, 20, 20))
+}), 45)
+
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(1, -8, 1, -8)
+toggle.Position = UDim2.new(0, 4, 0, 4)
+toggle.BackgroundColor3 = Color3.fromRGB(255, 88, 88)
+toggle.BackgroundTransparency = 0.1
+toggle.BorderSizePixel = 0
+toggle.Text = "MT3"
+toggle.Font = Enum.Font.GothamBlack
+toggle.TextSize = 16
+toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggle.AutoButtonColor = false
+toggle.Parent = toggleBack
+round(toggle, UDim.new(0, 14))
+addStroke(toggle, 1.4, 0.12, Color3.fromRGB(255, 250, 250))
+addGradient(toggle, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 170, 170)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 22, 22))
+}), 45)
+
+-- ============================================================
+-- CAMLOCK BUTTON (REDONDO - TOPO)
+-- ============================================================
+local CamlockState = {
+    Enabled = false,
+    Target = nil,
+    MaxDistance = 1000,
+    Smoothness = 1,
+}
+
+local camlockBack = Instance.new("Frame")
+camlockBack.Name = "MT3_CamlockBack"
+camlockBack.Size = UDim2.new(0, 58, 0, 58)
+camlockBack.Position = UDim2.new(0.5, -29, 0, 14)
+camlockBack.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+camlockBack.BackgroundTransparency = 0.58
+camlockBack.BorderSizePixel = 0
+camlockBack.Parent = ScreenGui
+round(camlockBack, UDim.new(1, 0))
+addStroke(camlockBack, 1.5, 0.26, Color3.fromRGB(255, 120, 120))
+addGradient(camlockBack, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(84, 10, 10)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(30, 30, 36)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(130, 20, 20))
+}), 45)
+
+local camlockBtn = Instance.new("TextButton")
+camlockBtn.Name = "MT3_CamlockBtn"
+camlockBtn.Size = UDim2.new(1, -8, 1, -8)
+camlockBtn.Position = UDim2.new(0, 4, 0, 4)
+camlockBtn.BackgroundColor3 = Color3.fromRGB(255, 88, 88)
+camlockBtn.BackgroundTransparency = 0.1
+camlockBtn.BorderSizePixel = 0
+camlockBtn.Text = "🔒"
+camlockBtn.Font = Enum.Font.GothamBlack
+camlockBtn.TextSize = 22
+camlockBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+camlockBtn.AutoButtonColor = false
+camlockBtn.Parent = camlockBack
+round(camlockBtn, UDim.new(1, 0))
+addStroke(camlockBtn, 1.4, 0.12, Color3.fromRGB(255, 250, 250))
+addGradient(camlockBtn, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 170, 170)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 22, 22))
+}), 45)
+
+local camlockStatus = Instance.new("TextLabel")
+camlockStatus.Name = "MT3_CamlockStatus"
+camlockStatus.Size = UDim2.new(0, 90, 0, 14)
+camlockStatus.Position = UDim2.new(0.5, -45, 0, 76)
+camlockStatus.BackgroundTransparency = 1
+camlockStatus.Font = Enum.Font.GothamBold
+camlockStatus.TextSize = 10
+camlockStatus.Text = "CAMLOCK: OFF"
+camlockStatus.TextColor3 = Color3.fromRGB(255, 200, 200)
+camlockStatus.TextStrokeTransparency = 0.4
+camlockStatus.TextStrokeColor3 = Color3.new(0, 0, 0)
+camlockStatus.Parent = ScreenGui
+
+-- ============================================================
+-- MAIN FRAME
+-- ============================================================
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, MAIN_W, 0, MAIN_H)
+frame.Position = UDim2.new(0.5, -(MAIN_W / 2), 0.5, -(MAIN_H / 2))
+frame.BackgroundColor3 = PANEL
+frame.BackgroundTransparency = 0.03
+frame.BorderSizePixel = 0
+frame.Visible = false
+frame.Active = true
+frame.ClipsDescendants = true
+frame.Parent = ScreenGui
+applyPanel(frame, 18, 0.08)
+
+-- HEADER
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, -16, 0, 54)
+header.Position = UDim2.new(0, 8, 0, 8)
+header.BackgroundColor3 = PANEL_2
+header.BackgroundTransparency = 0.03
+header.BorderSizePixel = 0
+header.Parent = frame
+applyPanel(header, 14, 0.5)
+
+local avatarBack = Instance.new("Frame")
+avatarBack.Size = UDim2.new(0, 38, 0, 38)
+avatarBack.Position = UDim2.new(0, 8, 0.5, -19)
+avatarBack.BackgroundColor3 = Color3.fromRGB(70, 0, 0)
+avatarBack.BackgroundTransparency = 0.68
+avatarBack.BorderSizePixel = 0
+avatarBack.Parent = header
+round(avatarBack, UDim.new(1, 0))
+addStroke(avatarBack, 1, 0.45, ACCENT)
+
+local AvatarImage = Instance.new("ImageLabel")
+AvatarImage.Size = UDim2.new(0, 34, 0, 34)
+AvatarImage.Position = UDim2.new(0, 10, 0.5, -17)
+AvatarImage.BackgroundTransparency = 0.05
+AvatarImage.BackgroundColor3 = Color3.fromRGB(50, 0, 0)
+AvatarImage.BorderSizePixel = 0
+AvatarImage.Image = "rbxthumb://type=AvatarHeadShot&id=" .. Player.UserId .. "&w=150&h=150"
+AvatarImage.ScaleType = Enum.ScaleType.Crop
+AvatarImage.Parent = header
+round(AvatarImage, UDim.new(1, 0))
+addStroke(AvatarImage, 1, 0.25, TEXT)
+
+local TitleMenu = Instance.new("TextLabel")
+TitleMenu.Size = UDim2.new(1, -210, 0, 20)
+TitleMenu.Position = UDim2.new(0, 52, 0, 8)
+TitleMenu.BackgroundTransparency = 1
+TitleMenu.Text = "MT3 HUB PVP"
+TitleMenu.Font = Enum.Font.GothamBlack
+TitleMenu.TextSize = 17
+TitleMenu.TextXAlignment = Enum.TextXAlignment.Left
+TitleMenu.Parent = header
+styleText(TitleMenu)
+
+local SubTitleMenu = Instance.new("TextLabel")
+SubTitleMenu.Size = UDim2.new(1, -210, 0, 14)
+SubTitleMenu.Position = UDim2.new(0, 52, 0, 28)
+SubTitleMenu.BackgroundTransparency = 1
+SubTitleMenu.Text = "BY MT3 MG DE ENGENHEIRO AND ZYXX👑"
+SubTitleMenu.Font = Enum.Font.Gotham
+SubTitleMenu.TextSize = 9
+SubTitleMenu.TextXAlignment = Enum.TextXAlignment.Left
+SubTitleMenu.Parent = header
+styleText(SubTitleMenu)
+
+local SearchBox = Instance.new("TextBox")
+SearchBox.Size = UDim2.new(0, 144, 0, 28)
+SearchBox.Position = UDim2.new(1, -186, 0, 13)
+SearchBox.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+SearchBox.BackgroundTransparency = 0.03
+SearchBox.BorderSizePixel = 0
+SearchBox.PlaceholderText = "Search..."
+SearchBox.Text = ""
+SearchBox.ClearTextOnFocus = false
+SearchBox.Font = Enum.Font.Gotham
+SearchBox.TextSize = 12
+SearchBox.TextXAlignment = Enum.TextXAlignment.Left
+SearchBox.Parent = header
+styleText(SearchBox)
+round(SearchBox, UDim.new(0, 10))
+addStroke(SearchBox, 1, 0.4, ACCENT)
+local searchPad = Instance.new("UIPadding")
+searchPad.PaddingLeft = UDim.new(0, 10)
+searchPad.Parent = SearchBox
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Text = "×"
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 20
+CloseBtn.TextColor3 = TEXT
+CloseBtn.BackgroundColor3 = Color3.fromRGB(45, 0, 0)
+CloseBtn.BackgroundTransparency = 0.03
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -38, 0, 12)
+CloseBtn.BorderSizePixel = 0
+CloseBtn.Parent = header
+styleText(CloseBtn)
+CloseBtn.AutoButtonColor = false
+round(CloseBtn, UDim.new(0, 10))
+addStroke(CloseBtn, 1, 0.42, ACCENT)
+
+-- SIDEBAR
+local leftSidebar = Instance.new("Frame")
+leftSidebar.Size = UDim2.new(0, 110, 1, -74)
+leftSidebar.Position = UDim2.new(0, 8, 0, 68)
+leftSidebar.BackgroundColor3 = PANEL_2
+leftSidebar.BackgroundTransparency = 0.04
+leftSidebar.BorderSizePixel = 0
+leftSidebar.Parent = frame
+applyPanel(leftSidebar, 14, 0.74)
+
+local SidebarHeader = Instance.new("TextLabel")
+SidebarHeader.Size = UDim2.new(1, -12, 0, 18)
+SidebarHeader.Position = UDim2.new(0, 6, 0, 8)
+SidebarHeader.BackgroundTransparency = 1
+SidebarHeader.Font = Enum.Font.GothamBold
+SidebarHeader.TextSize = 11
+SidebarHeader.Text = "Index"
+SidebarHeader.TextXAlignment = Enum.TextXAlignment.Left
+SidebarHeader.Parent = leftSidebar
+styleText(SidebarHeader)
+
+local line = Instance.new("Frame")
+line.Size = UDim2.new(1, -12, 0, 1)
+line.Position = UDim2.new(0, 6, 0, 28)
+line.BackgroundColor3 = ACCENT
+line.BackgroundTransparency = 0.72
+line.BorderSizePixel = 0
+line.Parent = leftSidebar
+
+local Sidebar = Instance.new("ScrollingFrame")
+Sidebar.Size = UDim2.new(1, -10, 1, -40)
+Sidebar.Position = UDim2.new(0, 5, 0, 34)
+Sidebar.BackgroundTransparency = 1
+Sidebar.BorderSizePixel = 0
+Sidebar.ScrollBarThickness = 4
+Sidebar.ScrollBarImageColor3 = ACCENT
+Sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
+Sidebar.Parent = leftSidebar
+
+local funcLayout = Instance.new("UIListLayout")
+funcLayout.Padding = UDim.new(0, 8)
+funcLayout.SortOrder = Enum.SortOrder.LayoutOrder
+funcLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+funcLayout.Parent = Sidebar
+
+local funcPad = Instance.new("UIPadding")
+funcPad.PaddingTop = UDim.new(0, 4)
+funcPad.PaddingBottom = UDim.new(0, 6)
+funcPad.PaddingLeft = UDim.new(0, 4)
+funcPad.PaddingRight = UDim.new(0, 4)
+funcPad.Parent = Sidebar
+
+funcLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    Sidebar.CanvasSize = UDim2.new(0, 0, 0, funcLayout.AbsoluteContentSize.Y + 10)
+end)
+
+-- CONTENT PANEL
+local contentPanel = Instance.new("Frame")
+contentPanel.Size = UDim2.new(1, -132, 1, -74)
+contentPanel.Position = UDim2.new(0, 126, 0, 68)
+contentPanel.BackgroundColor3 = PANEL_2
+contentPanel.BackgroundTransparency = 0.08
+contentPanel.BorderSizePixel = 0
+contentPanel.Parent = frame
+applyPanel(contentPanel, 14, 0.8)
+
+local ScrollList = Instance.new("ScrollingFrame")
+ScrollList.Size = UDim2.new(1, -12, 1, -12)
+ScrollList.Position = UDim2.new(0, 6, 0, 6)
+ScrollList.BackgroundTransparency = 1
+ScrollList.BorderSizePixel = 0
+ScrollList.ScrollBarThickness = 6
+ScrollList.ScrollBarImageColor3 = ACCENT
+ScrollList.CanvasSize = UDim2.new(0, 0, 0, 0)
+ScrollList.Parent = contentPanel
+
+local GridSetup = Instance.new("UIListLayout")
+GridSetup.Padding = UDim.new(0, 8)
+GridSetup.SortOrder = Enum.SortOrder.LayoutOrder
+GridSetup.FillDirection = Enum.FillDirection.Horizontal
+GridSetup.Wraps = true
+GridSetup.HorizontalAlignment = Enum.HorizontalAlignment.Left
+GridSetup.VerticalAlignment = Enum.VerticalAlignment.Top
+GridSetup.Parent = ScrollList
+
+local contentPad = Instance.new("UIPadding")
+contentPad.PaddingTop = UDim.new(0, 2)
+contentPad.PaddingBottom = UDim.new(0, 8)
+contentPad.PaddingLeft = UDim.new(0, 2)
+contentPad.PaddingRight = UDim.new(0, 2)
+contentPad.Parent = ScrollList
+
+GridSetup:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    ScrollList.CanvasSize = UDim2.new(0, 0, 0, GridSetup.AbsoluteContentSize.Y + 12)
+end)
+
+-- TAB SYSTEM
+local CreatedTabs = {}
+local CurrentActiveTag = 1
+local TabContents = {}
+
+local function ClearScroll()
+    for _, v in pairs(ScrollList:GetChildren()) do
+        if v:IsA("Frame") or v:IsA("TextButton") or v:IsA("TextBox") or v:IsA("TextLabel") then
+            v:Destroy()
+        end
+    end
+end
+
+local function HighlightTab(activeId)
+    for id, tabBtn in pairs(CreatedTabs) do
+        local st = tabBtn:FindFirstChild("TabStroke")
+        local bar = tabBtn:FindFirstChild("Bar")
+        if id == activeId then
+            if st then st.Transparency = 0.12; st.Color = TEXT end
+            if bar then bar.BackgroundColor3 = ACCENT end
+        else
+            if st then st.Transparency = 0.82; st.Color = ACCENT end
+            if bar then bar.BackgroundColor3 = ACCENT_DARKER end
+        end
+    end
+    CurrentActiveTag = activeId
+end
+
+local function CreateTag(id, name)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 38)
+    btn.LayoutOrder = id
+    btn.BackgroundColor3 = PANEL_2
+    btn.BackgroundTransparency = 0.02
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.Text = ""
+    btn.Parent = Sidebar
+    round(btn, UDim.new(0, 12))
+    local btnStroke = addStroke(btn, 1, 0.76, ACCENT)
+    btnStroke.Name = "TabStroke"
+    addGradient(btn, ColorSequence.new({
+        ColorSequenceKeypoint.new(0, ACCENT_DARK),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 24, 28))
+    }), 0)
+
+    local bar = Instance.new("Frame")
+    bar.Name = "Bar"
+    bar.Size = UDim2.new(0, 4, 1, -12)
+    bar.Position = UDim2.new(0, 7, 0, 6)
+    bar.BackgroundColor3 = ACCENT_DARKER
+    bar.BorderSizePixel = 0
+    bar.Parent = btn
+    round(bar, UDim.new(1, 0))
+
+    local txt = Instance.new("TextLabel")
+    txt.Name = "Label"
+    txt.BackgroundTransparency = 1
+    txt.Size = UDim2.new(1, -20, 1, 0)
+    txt.Position = UDim2.new(0, 18, 0, 0)
+    txt.Text = name
+    txt.Font = Enum.Font.GothamBold
+    txt.TextSize = 13
+    txt.TextColor3 = TEXT
+    txt.TextXAlignment = Enum.TextXAlignment.Left
+    txt.TextTruncate = Enum.TextTruncate.AtEnd
+    txt.Parent = btn
+    styleText(txt)
+
+    btn.MouseEnter:Connect(function()
+        safe(function()
+            TweenService:Create(btn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(40, 0, 0) }):Play()
+        end)
+    end)
+    btn.MouseLeave:Connect(function()
+        safe(function()
+            TweenService:Create(btn, TweenInfo.new(0.14), { BackgroundColor3 = PANEL_2 }):Play()
+        end)
+    end)
+
+    btn.Activated:Connect(function()
+        PlaySound(6026987522, 0.3)
+        HighlightTab(id)
+        if TabContents[id] then safe(TabContents[id]) else ClearScroll() end
+    end)
+
+    CreatedTabs[id] = btn
+    return btn
+end
+
+-- PUBLIC API
+_G.MT3HUB = {}
+
+function _G.MT3HUB:AddTab(id, name)
+    CreateTag(id, name)
+end
+
+function _G.MT3HUB:SetTabContent(id, callback)
+    TabContents[id] = callback
+end
+
+function _G.MT3HUB:AddBtn(text, func, isToggle, initialState)
+    local maxWidth = math.max(130, ScrollList.AbsoluteSize.X - 24)
+    if ScrollList.AbsoluteSize.X < 50 then maxWidth = MAIN_W - 132 - 24 end
+    local btnW, btnH, wrapped = getChipSize(text, 13, maxWidth)
+
+    local btn = Instance.new("TextButton")
+    btn.Name = "ScriptButton"
+    btn.Size = UDim2.new(0, btnW, 0, btnH)
+    btn.BackgroundColor3 = PANEL_2
+    btn.BackgroundTransparency = 0.02
+    btn.BorderSizePixel = 0
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.Parent = ScrollList
+    round(btn, UDim.new(1, 0))
+    local stroke = addStroke(btn, 1, 0.62, ACCENT)
+    addGradient(btn, ColorSequence.new({
+        ColorSequenceKeypoint.new(0, ACCENT_DARK),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 24, 28))
+    }), 0)
+
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, 8, 0, 8)
+    dot.Position = UDim2.new(0, 10, 0.5, -4)
+    dot.BackgroundColor3 = isToggle and initialState and Color3.fromRGB(0, 255, 100) or ACCENT
+    dot.BorderSizePixel = 0
+    dot.Parent = btn
+    round(dot, UDim.new(1, 0))
+
+    local lbl = Instance.new("TextLabel")
+    lbl.BackgroundTransparency = 1
+    lbl.Position = UDim2.new(0, 24, 0, 0)
+    lbl.Size = UDim2.new(1, -28, 1, 0)
+    lbl.Text = text
+    lbl.Font = Enum.Font.GothamSemibold
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.TextYAlignment = Enum.TextYAlignment.Center
+    lbl.TextWrapped = wrapped
+    lbl.Parent = btn
+    styleText(lbl)
+
+    btn.MouseEnter:Connect(function()
+        safe(function()
+            TweenService:Create(btn, TweenInfo.new(0.14), { BackgroundColor3 = Color3.fromRGB(40, 0, 0) }):Play()
+            TweenService:Create(stroke, TweenInfo.new(0.14), { Transparency = 0.12 }):Play()
+        end)
+    end)
+    btn.MouseLeave:Connect(function()
+        safe(function()
+            TweenService:Create(btn, TweenInfo.new(0.14), { BackgroundColor3 = PANEL_2 }):Play()
+            TweenService:Create(stroke, TweenInfo.new(0.14), { Transparency = 0.62 }):Play()
+        end)
+    end)
+
+    btn.Activated:Connect(function()
+        PlaySound(6026987522, 0.3)
+        if isToggle then
+            local active = dot.BackgroundColor3 == Color3.fromRGB(0, 255, 100)
+            dot.BackgroundColor3 = active and ACCENT or Color3.fromRGB(0, 255, 100)
+            if func then safe(func, not active) end
+        else
+            if func then safe(func) end
+        end
+    end)
+    return btn, dot
+end
+
+function _G.MT3HUB:AddLabel(text)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -20, 0, 26)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = ScrollList
+    styleText(lbl)
+    return lbl
+end
+
+function _G.MT3HUB:Clear()
+    ClearScroll()
+end
+
+-- OPEN/CLOSE
+local isOpen = false
+local menuBusy = false
+
+local function showFrame()
+    frame.Visible = true
+    frame.Size = UDim2.new(0, 0, 0, 0)
+    frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+    frame.BackgroundTransparency = 1
+    safe(function()
+        TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, MAIN_W, 0, MAIN_H),
+            Position = UDim2.new(0.5, -(MAIN_W / 2), 0.5, -(MAIN_H / 2)),
+            BackgroundTransparency = 0.03
+        }):Play()
+    end)
+end
+
+local function hideFrame()
+    safe(function()
+        TweenService:Create(frame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+            Size = UDim2.new(0, 0, 0, 0),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            BackgroundTransparency = 1
+        }):Play()
+    end)
+end
+
+local function ToggleMenu()
+    if menuBusy then return end
+    menuBusy = true
+    PlaySound(6026987522, 0.4)
+    if isOpen then
+        hideFrame()
+        task.wait(0.2)
+        frame.Visible = false
+    else
+        showFrame()
+        task.wait(0.3)
+    end
+    isOpen = not isOpen
+    menuBusy = false
+end
+
+CloseBtn.Activated:Connect(function()
+    if isOpen then task.spawn(ToggleMenu) end
+end)
+
+-- DRAG MT3
+do
+    local isDragging = false
+    local dragStartPos, startPos
+    local CLICK_THRESHOLD = 6
+
+    toggle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragStartPos = input.Position
+            startPos = toggleBack.Position
+            isDragging = false
+            local conn
+            conn = input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    conn:Disconnect()
+                    if not isDragging then task.spawn(ToggleMenu) end
+                    dragStartPos = nil
+                    startPos = nil
+                end
+            end)
+        end
+    end)
+
+    toggle.InputChanged:Connect(function(input)
+        if not dragStartPos then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            local delta = input.Position - dragStartPos
+            if math.abs(delta.X) > CLICK_THRESHOLD or math.abs(delta.Y) > CLICK_THRESHOLD then
+                isDragging = true
+                toggleBack.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            end
+        end
+    end)
+end
+
+-- DRAG CAMLOCK
+do
+    local isDragging = false
+    local dragStartPos, startPos
+    local CLICK_THRESHOLD = 6
+
+    camlockBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragStartPos = input.Position
+            startPos = camlockBack.Position
+            isDragging = false
+            local conn
+            conn = input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    conn:Disconnect()
+                    dragStartPos = nil
+                    startPos = nil
+                end
+            end)
+        end
+    end)
+
+    camlockBtn.InputChanged:Connect(function(input)
+        if not dragStartPos then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            local delta = input.Position - dragStartPos
+            if math.abs(delta.X) > CLICK_THRESHOLD or math.abs(delta.Y) > CLICK_THRESHOLD then
+                isDragging = true
+                camlockBack.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+                camlockStatus.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X - 16, startPos.Y.Scale, startPos.Y.Offset + delta.Y + 62)
+            end
+        end
+    end)
+end
+
+-- DRAG HEADER
+do
+    local dragging, dragStart, startPos
+    header.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            local d = input.Position - dragStart
+            local screen = ScreenGui.AbsoluteSize
+            local ax = startPos.X.Scale * screen.X + startPos.X.Offset + d.X
+            local ay = startPos.Y.Scale * screen.Y + startPos.Y.Offset + d.Y
+            ax = math.clamp(ax, -MAIN_W + 80, screen.X - 80)
+            ay = math.clamp(ay, 0, screen.Y - 60)
+            frame.Position = UDim2.new(0, ax, 0, ay)
+        end
+    end)
+end
+
+-- PVP STATE
+local PVP = {
+    Aimbot = { Enabled = false, Smoothness = 0.25, Part = "Head", FOV = 250, TeamCheck = true },
+    SilentAim = { Enabled = false },
+    ESP = { Enabled = false, MaxDist = 2000 },
+    AutoCombo = { Enabled = false, Sequence = {}, Index = 1, Delay = 0.15 },
+    FruitESP = { Enabled = false },
+    HitboxExpander = { Enabled = false },
+}
+
+local TrackedESPs = {}
+local FruitESPs = {}
+
+local function getLocalChar()
+    local c = Player.Character
+    if not c then return nil, nil end
+    local hum = c:FindFirstChildOfClass("Humanoid")
+    local root = c:FindFirstChild("HumanoidRootPart")
+    if not hum or not root or hum.Health <= 0 then return nil, nil end
+    return c, root
+end
+
+local function getTargetChar(plr)
+    local c = plr.Character
+    if not c then return nil, nil end
+    local hum = c:FindFirstChildOfClass("Humanoid")
+    local root = c:FindFirstChild("HumanoidRootPart")
+    if not hum or not root or hum.Health <= 0 then return nil, nil end
+    return c, root
+end
+
+local function isTeammate(localPlr, targetPlr)
+    if not localPlr or not targetPlr then return false end
+    if localPlr.Team ~= nil and targetPlr.Team ~= nil and localPlr.Team == targetPlr.Team then return true end
+    if localPlr.TeamColor ~= nil and targetPlr.TeamColor ~= nil and localPlr.TeamColor == targetPlr.TeamColor then return true end
+    return false
+end
+
+-- CAMLOCK LOGIC
+local function getNearestCamlockTarget()
+    local cam = workspace.CurrentCamera
+    if not cam then return nil end
+    local nearest, shortest = nil, CamlockState.MaxDistance
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Player then
+            local _, root = getTargetChar(plr)
+            if root then
+                local d = (root.Position - cam.CFrame.Position).Magnitude
+                if d < shortest then
+                    shortest = d
+                    nearest = plr
+                end
+            end
+        end
+    end
+    return nearest
+end
+
+camlockBtn.Activated:Connect(function()
+    PlaySound(6026987522, 0.4)
+    CamlockState.Enabled = not CamlockState.Enabled
+    CamlockState.Target = nil
+    if CamlockState.Enabled then
+        camlockBtn.Text = "🔓"
+        camlockBtn.BackgroundColor3 = Color3.fromRGB(0, 100, 220)
+        camlockStatus.Text = "CAMLOCK: ON"
+        camlockStatus.TextColor3 = Color3.fromRGB(120, 200, 255)
+    else
+        camlockBtn.Text = "🔒"
+        camlockBtn.BackgroundColor3 = Color3.fromRGB(255, 88, 88)
+        camlockStatus.Text = "CAMLOCK: OFF"
+        camlockStatus.TextColor3 = Color3.fromRGB(255, 200, 200)
+    end
+end)
+
+RunService:BindToRenderStep(
+    "MT3_NearestCamLock",
+    Enum.RenderPriority.Camera.Value + 1,
+    function()
+        if not CamlockState.Enabled then return end
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+
+        local tgt = CamlockState.Target
+        local valid = tgt and tgt.Character
+            and tgt.Character:FindFirstChild("Head")
+            and tgt.Character:FindFirstChildOfClass("Humanoid")
+            and tgt.Character:FindFirstChildOfClass("Humanoid").Health > 0
+
+        if not valid then
+            CamlockState.Target = getNearestCamlockTarget()
+            tgt = CamlockState.Target
+        end
+
+        if tgt and tgt.Character then
+            local head = tgt.Character:FindFirstChild("Head")
+            if head then
+                local goal = CFrame.lookAt(cam.CFrame.Position, head.Position)
+                cam.CFrame = cam.CFrame:Lerp(goal, CamlockState.Smoothness)
+            end
+        end
+    end
+)
+
+-- ESP
+local function clearESP()
+    for plr, entry in pairs(TrackedESPs) do
+        safe(function()
+            if entry.Billboard then entry.Billboard:Destroy() end
+            if entry.Highlight then entry.Highlight:Destroy() end
+        end)
+    end
+    TrackedESPs = {}
+end
+
+local function clearFruitESP()
+    for obj, entry in pairs(FruitESPs) do
+        safe(function()
+            if entry.Billboard then entry.Billboard:Destroy() end
+        end)
+    end
+    FruitESPs = {}
+end
+
+local function createESPBillboard(adornee)
+    local bb = Instance.new("BillboardGui")
+    bb.Name = "MT3_ESP"
+    bb.AlwaysOnTop = true
+    bb.MaxDistance = math.huge
+    bb.Size = UDim2.fromOffset(180, 46)
+    bb.StudsOffset = Vector3.new(0, 3.2, 0)
+    bb.Adornee = adornee
+    bb.Parent = adornee
+
+    local nameLbl = Instance.new("TextLabel")
+    nameLbl.Size = UDim2.new(1, 0, 0, 14)
+    nameLbl.BackgroundTransparency = 1
+    nameLbl.Font = Enum.Font.GothamBold
+    nameLbl.TextSize = 12
+    nameLbl.TextColor3 = Color3.fromRGB(245, 243, 255)
+    nameLbl.TextStrokeTransparency = 0.15
+    nameLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+    nameLbl.Parent = bb
+
+    local infoLbl = Instance.new("TextLabel")
+    infoLbl.Size = UDim2.new(1, 0, 0, 13)
+    infoLbl.Position = UDim2.fromOffset(0, 14)
+    infoLbl.BackgroundTransparency = 1
+    infoLbl.Font = Enum.Font.GothamSemibold
+    infoLbl.TextSize = 10
+    infoLbl.TextColor3 = Color3.fromRGB(250, 204, 21)
+    infoLbl.TextStrokeTransparency = 0.15
+    infoLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+    infoLbl.Parent = bb
+
+    local hpLbl = Instance.new("TextLabel")
+    hpLbl.Size = UDim2.new(1, 0, 0, 12)
+    hpLbl.Position = UDim2.fromOffset(0, 27)
+    hpLbl.BackgroundTransparency = 1
+    hpLbl.Font = Enum.Font.GothamSemibold
+    hpLbl.TextSize = 10
+    hpLbl.TextColor3 = Color3.fromRGB(0, 229, 255)
+    hpLbl.TextStrokeTransparency = 0.15
+    hpLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+    hpLbl.Parent = bb
+
+    return bb, nameLbl, infoLbl, hpLbl
+end
+
+local function createESPHighlight(char)
+    local hl = Instance.new("Highlight")
+    hl.Name = "MT3_HL"
+    hl.Adornee = char
+    hl.FillColor = Color3.fromRGB(168, 85, 247)
+    hl.OutlineColor = Color3.fromRGB(0, 229, 255)
+    hl.FillTransparency = 0.7
+    hl.OutlineTransparency = 0.15
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Parent = char
+    return hl
+end
+
+local function isSpawnedFruit(obj)
+    if not obj or not obj.Parent then return false end
+    if not (obj:IsA("Tool") or obj:IsA("Model")) then return false end
+    local lower = string.lower(obj.Name or "")
+    local looksLike = string.find(lower, "fruit", 1, true) ~= nil
+        or obj:FindFirstChild("Fruit") ~= nil
+        or obj:GetAttribute("OriginalName") ~= nil
+        or obj:GetAttribute("FruitName") ~= nil
+    if not looksLike then return false end
+    return obj:FindFirstChild("Handle") ~= nil or obj:FindFirstChildWhichIsA("BasePart") ~= nil
+end
+
+local function getFruitPart(obj)
+    local h = obj:FindFirstChild("Handle")
+    if h and h:IsA("BasePart") then return h end
+    if obj:IsA("Model") and obj.PrimaryPart then return obj.PrimaryPart end
+    return obj:FindFirstChildWhichIsA("BasePart")
+end
+
+local function resolveFruitName(obj)
+    local attr = obj:GetAttribute("OriginalName") or obj:GetAttribute("FruitName")
+    if type(attr) == "string" and #attr > 0 then return attr end
+    local trimmed = (obj.Name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if #trimmed == 0 or string.lower(trimmed) == "fruit" then return "Devil Fruit" end
+    return trimmed
+end
+
+-- AIMBOT
+local function getClosestTarget()
+    local char, root = getLocalChar()
+    if not char or not root then return nil end
+    local cam = workspace.CurrentCamera
+    if not cam then return nil end
+    local center = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+    local bestPlr, bestDist = nil, math.huge
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Player then
+            local skip = PVP.Aimbot.TeamCheck and isTeammate(Player, plr)
+            if not skip then
+                local tChar, tRoot = getTargetChar(plr)
+                if tChar and tRoot then
+                    local part = tChar:FindFirstChild(PVP.Aimbot.Part) or tRoot
+                    if part then
+                        local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
+                        if onScreen then
+                            local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+                            if screenDist < PVP.Aimbot.FOV and screenDist < bestDist then
+                                bestDist = screenDist
+                                bestPlr = plr
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestPlr
+end
+
+local function aimAt(targetPlr)
+    if not targetPlr then return end
+    local tChar = getTargetChar(targetPlr)
+    if not tChar then return end
+    local part = tChar:FindFirstChild(PVP.Aimbot.Part) or tChar:FindFirstChild("HumanoidRootPart")
+    if not part then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local targetCF = CFrame.new(cam.CFrame.Position, part.Position)
+    cam.CFrame = cam.CFrame:Lerp(targetCF, PVP.Aimbot.Smoothness)
+end
+
+-- AUTO COMBO
+local function runAutoCombo()
+    if #PVP.AutoCombo.Sequence == 0 then return end
+    PVP.AutoCombo.Index = 1
+    while PVP.AutoCombo.Enabled and PVP.AutoCombo.Index <= #PVP.AutoCombo.Sequence do
+        local token = PVP.AutoCombo.Sequence[PVP.AutoCombo.Index]
+        local weapon, key = token:match("^(%w+):(%w+)")
+        if weapon and key then
+            local tool = Player.Character and Player.Character:FindFirstChildOfClass("Tool")
+            if tool and string.find(string.lower(tool.Name), string.lower(weapon)) then
+                safe(function()
+                    if key == "M1" then
+                        tool:Activate()
+                    else
+                        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode[key], false, game)
+                        task.wait(0.05)
+                        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode[key], false, game)
+                    end
+                end)
+            end
+        end
+        task.wait(PVP.AutoCombo.Delay)
+        PVP.AutoCombo.Index += 1
+    end
+end
+
+-- MAIN LOOP
+local lastESPScan, lastFruitScan = 0, 0
+
+RunService.Heartbeat:Connect(function()
+    local now = os.clock()
+
+    if PVP.Aimbot.Enabled then
+        local target = getClosestTarget()
+        if target then aimAt(target) end
+    end
+
+    if PVP.SilentAim.Enabled then
+        local target = getClosestTarget()
+        if target then
+            local tChar = getTargetChar(target)
+            if tChar then
+                local part = tChar:FindFirstChild("Head") or tChar:FindFirstChild("HumanoidRootPart")
+                if part then
+                    local cam = workspace.CurrentCamera
+                    if cam then
+                        local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
+                        if onScreen then
+                            safe(function()
+                                VirtualInputManager:SendMouseMoveEvent(screenPos.X, screenPos.Y, game)
+                            end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if PVP.ESP.Enabled and (now - lastESPScan) > 0.25 then
+        lastESPScan = now
+        local _, localRoot = getLocalChar()
+        local valid = {}
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= Player then
+                local skipTeam = PVP.Aimbot.TeamCheck and isTeammate(Player, plr)
+                if not skipTeam then
+                    local tChar, tRoot = getTargetChar(plr)
+                    if tChar and tRoot then
+                        local dist = localRoot and (localRoot.Position - tRoot.Position).Magnitude or 0
+                        if PVP.ESP.MaxDist == 0 or dist <= PVP.ESP.MaxDist then
+                            valid[plr] = true
+                            local entry = TrackedESPs[plr]
+                            if entry and entry.Character ~= tChar then
+                                safe(function()
+                                    if entry.Billboard then entry.Billboard:Destroy() end
+                                    if entry.Highlight then entry.Highlight:Destroy() end
+                                end)
+                                entry = nil
+                            end
+                            if not entry then
+                                local adornee = tChar:FindFirstChild("Head") or tRoot
+                                local bb, nameLbl, infoLbl, hpLbl = createESPBillboard(adornee)
+                                entry = {
+                                    Character = tChar,
+                                    Billboard = bb,
+                                    NameLabel = nameLbl,
+                                    InfoLabel = infoLbl,
+                                    HpLabel = hpLbl,
+                                    Highlight = createESPHighlight(tChar),
+                                }
+                                TrackedESPs[plr] = entry
+                            end
+                            local hum = tChar:FindFirstChildOfClass("Humanoid")
+                            local hp = hum and math.floor(hum.Health) or 0
+                            local maxHp = hum and math.floor(hum.MaxHealth) or 100
+                            entry.NameLabel.Text = plr.Name
+                            entry.InfoLabel.Text = string.format("%dm", math.floor(dist))
+                            entry.HpLabel.Text = string.format("HP: %d/%d", hp, maxHp)
+                        end
+                    end
+                end
+            end
+        end
+        for plr in pairs(TrackedESPs) do
+            if not valid[plr] then
+                local e = TrackedESPs[plr]
+                safe(function()
+                    if e.Billboard then e.Billboard:Destroy() end
+                    if e.Highlight then e.Highlight:Destroy() end
+                end)
+                TrackedESPs[plr] = nil
+            end
+        end
+    elseif not PVP.ESP.Enabled and next(TrackedESPs) then
+        clearESP()
+    end
+
+    if PVP.FruitESP.Enabled and (now - lastFruitScan) > 0.4 then
+        lastFruitScan = now
+        local valid = {}
+        for _, obj in ipairs(workspace:GetChildren()) do
+            if isSpawnedFruit(obj) then
+                local part = getFruitPart(obj)
+                if part then
+                    valid[obj] = true
+                    local entry = FruitESPs[obj]
+                    if not entry or not entry.Billboard or not entry.Billboard.Parent then
+                        local bb = Instance.new("BillboardGui")
+                        bb.Name = "MT3_FruitESP"
+                        bb.AlwaysOnTop = true
+                        bb.MaxDistance = math.huge
+                        bb.Size = UDim2.fromOffset(170, 26)
+                        bb.StudsOffset = Vector3.new(0, 2.5, 0)
+                        bb.Adornee = part
+                        bb.Parent = part
+                        local lbl = Instance.new("TextLabel")
+                        lbl.Size = UDim2.new(1, 0, 1, 0)
+                        lbl.BackgroundTransparency = 1
+                        lbl.Font = Enum.Font.GothamBold
+                        lbl.TextSize = 12
+                        lbl.TextColor3 = Color3.fromRGB(251, 191, 36)
+                        lbl.TextStrokeTransparency = 0.15
+                        lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+                        lbl.Text = "[FRUIT] " .. resolveFruitName(obj)
+                        lbl.Parent = bb
+                        FruitESPs[obj] = { Billboard = bb, Part = part }
+                    end
+                end
+            end
+        end
+        for obj in pairs(FruitESPs) do
+            if not valid[obj] then
+                local e = FruitESPs[obj]
+                safe(function()
+                    if e.Billboard then e.Billboard:Destroy() end
+                end)
+                FruitESPs[obj] = nil
+            end
+        end
+    elseif not PVP.FruitESP.Enabled and next(FruitESPs) then
+        clearFruitESP()
+    end
+end)
+
+-- HOTKEYS
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.F4 then
+        PVP.ESP.Enabled = not PVP.ESP.Enabled
+        if not PVP.ESP.Enabled then clearESP() end
+    elseif input.KeyCode == Enum.KeyCode.F5 then
+        PVP.Aimbot.Enabled = not PVP.Aimbot.Enabled
+    elseif input.KeyCode == Enum.KeyCode.F6 then
+        PVP.AutoCombo.Enabled = not PVP.AutoCombo.Enabled
+        if PVP.AutoCombo.Enabled then task.spawn(runAutoCombo) end
+    end
+end)
+
+-- ============================================================
+-- DISCORD MODAL (FIXED)
+-- ============================================================
+local function showDiscordModal()
+    local parentGui = getGuiParent()
+    if not parentGui then return end
+    local old = parentGui:FindFirstChild("MT3_DiscordModal")
+    if old then old:Destroy() end
+
+    local modalGui = Instance.new("ScreenGui")
+    modalGui.Name = "MT3_DiscordModal"
+    modalGui.ResetOnSpawn = false
+    modalGui.DisplayOrder = 1001
+    modalGui.Parent = parentGui
+
+    local backdrop = Instance.new("TextButton")
+    backdrop.Size = UDim2.fromScale(1, 1)
+    backdrop.BackgroundColor3 = Color3.new(0, 0, 0)
+    backdrop.BackgroundTransparency = 0.5
+    backdrop.BorderSizePixel = 0
+    backdrop.Text = ""
+    backdrop.AutoButtonColor = false
+    backdrop.Parent = modalGui
+
+    local card = Instance.new("Frame")
+    card.AnchorPoint = Vector2.new(0.5, 0.5)
+    card.Position = UDim2.fromScale(0.5, 0.5)
+    card.Size = UDim2.fromOffset(380, 260)
+    card.BackgroundColor3 = PANEL
+    card.BackgroundTransparency = 0.03
+    card.BorderSizePixel = 0
+    card.Parent = modalGui
+    round(card, UDim.new(0, 18))
+    addStroke(card, 1.5, 0.1, ACCENT)
+    addGradient(card, ColorSequence.new({
+        ColorSequenceKeypoint.new(0, ACCENT_DARK),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(30, 30, 36)),
+        ColorSequenceKeypoint.new(1, ACCENT_DARK)
+    }), 45)
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingTop = UDim.new(0, 16)
+    pad.PaddingBottom = UDim.new(0, 16)
+    pad.PaddingLeft = UDim.new(0, 16)
+    pad.PaddingRight = UDim.new(0, 16)
+    pad.Parent = card
+
+    local icon = Instance.new("TextLabel")
+    icon.Size = UDim2.new(1, 0, 0, 28)
+    icon.BackgroundTransparency = 1
+    icon.Text = "🎮 JOIN MT3 DISCORD"
+    icon.Font = Enum.Font.GothamBlack
+    icon.TextSize = 18
+    icon.TextXAlignment = Enum.TextXAlignment.Center
+    icon.Parent = card
+    styleText(icon)
+
+    local desc = Instance.new("TextLabel")
+    desc.Position = UDim2.fromOffset(0, 34)
+    desc.Size = UDim2.new(1, 0, 0, 34)
+    desc.BackgroundTransparency = 1
+    desc.Text = "Join our Discord community to get\nlatest scripts, updates & support!"
+    desc.Font = Enum.Font.Gotham
+    desc.TextSize = 12
+    desc.TextWrapped = true
+    desc.Parent = card
+    styleText(desc)
+
+    local linkBox = Instance.new("TextBox")
+    linkBox.Position = UDim2.fromOffset(0, 74)
+    linkBox.Size = UDim2.new(1, 0, 0, 36)
+    linkBox.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+    linkBox.BorderSizePixel = 0
+    linkBox.Text = DISCORD_LINK
+    linkBox.Font = Enum.Font.GothamSemibold
+    linkBox.TextSize = 12
+    linkBox.TextColor3 = Color3.fromRGB(200, 200, 255)
+    linkBox.ClearTextOnFocus = false
+    linkBox.TextEditable = true
+    linkBox.TextXAlignment = Enum.TextXAlignment.Center
+    linkBox.Parent = card
+    round(linkBox, UDim.new(0, 8))
+    addStroke(linkBox, 1, 0.35, ACCENT)
+
+    linkBox.Focused:Connect(function()
+        safe(copyDiscordLink)
+        linkBox.Text = "✅ Copied!"
+        task.delay(1.2, function()
+            if linkBox and linkBox.Parent then linkBox.Text = DISCORD_LINK end
+        end)
+    end)
+
+    local btnRow = Instance.new("Frame")
+    btnRow.Position = UDim2.fromOffset(0, 126)
+    btnRow.Size = UDim2.new(1, 0, 0, 44)
+    btnRow.BackgroundTransparency = 1
+    btnRow.Parent = card
+
+    local joinBtn = Instance.new("TextButton")
+    joinBtn.Size = UDim2.new(0.48, -4, 1, 0)
+    joinBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+    joinBtn.BorderSizePixel = 0
+    joinBtn.Font = Enum.Font.GothamBold
+    joinBtn.Text = "Join Discord"
+    joinBtn.TextSize = 13
+    joinBtn.TextColor3 = Color3.new(1, 1, 1)
+    joinBtn.Parent = btnRow
+    round(joinBtn, UDim.new(0, 8))
+    addStroke(joinBtn, 1, 0.15, Color3.fromRGB(120, 140, 255))
+
+    joinBtn.MouseButton1Click:Connect(function()
+        PlaySound(6026987522, 0.4)
+        local opened = openDiscordLink()
+        joinBtn.Text = opened and "✅ Opened!" or "📋 Copied!"
+        joinBtn.BackgroundColor3 = opened and Color3.fromRGB(0, 180, 80) or Color3.fromRGB(88, 101, 242)
+        linkBox.Text = "✅ " .. DISCORD_LINK
+        task.delay(2, function()
+            if joinBtn and joinBtn.Parent then
+                joinBtn.Text = "Join Discord"
+                joinBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+            end
+            if linkBox and linkBox.Parent then linkBox.Text = DISCORD_LINK end
+        end)
+    end)
+
+    local hellBtn = Instance.new("TextButton")
+    hellBtn.Position = UDim2.new(0.52, 4, 0, 0)
+    hellBtn.Size = UDim2.new(0.48, -4, 1, 0)
+    hellBtn.BackgroundColor3 = Color3.fromRGB(60, 10, 15)
+    hellBtn.BorderSizePixel = 0
+    hellBtn.Font = Enum.Font.GothamBold
+    hellBtn.Text = "Hell Nah"
+    hellBtn.TextSize = 13
+    hellBtn.TextColor3 = Color3.fromRGB(255, 180, 180)
+    hellBtn.Parent = btnRow
+    round(hellBtn, UDim.new(0, 8))
+    addStroke(hellBtn, 1, 0.35, ACCENT)
+
+    hellBtn.MouseButton1Click:Connect(function()
+        PlaySound(6026987522, 0.3)
+        modalGui:Destroy()
+    end)
+
+    backdrop.MouseButton1Click:Connect(function()
+        modalGui:Destroy()
+    end)
+end
+
+-- ============================================================
+-- TABS
+-- ============================================================
+_G.MT3HUB:AddTab(1, "PVP Main")
+_G.MT3HUB:SetTabContent(1, function()
+    _G.MT3HUB:Clear()
+    _G.MT3HUB:AddLabel("⚔️ PVP FEATURES")
+
+    _G.MT3HUB:AddBtn("Aimbot", function(v) PVP.Aimbot.Enabled = v end, true, PVP.Aimbot.Enabled)
+    _G.MT3HUB:AddBtn("Aimbot Smooth: " .. string.format("%.2f", PVP.Aimbot.Smoothness), function()
+        local opts = {0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5, 0.75, 1.0}
+        local idx = 1
+        for i, v in ipairs(opts) do if math.abs(v - PVP.Aimbot.Smoothness) < 0.001 then idx = i; break end end
+        PVP.Aimbot.Smoothness = opts[(idx % #opts) + 1]
+        if TabContents[CurrentActiveTag] then safe(TabContents[CurrentActiveTag]) end
+    end)
+    _G.MT3HUB:AddBtn("Aimbot Part: " .. PVP.Aimbot.Part, function()
+        local parts = {"Head", "HumanoidRootPart", "UpperTorso", "LowerTorso"}
+        local idx = 1
+        for i, v in ipairs(parts) do if v == PVP.Aimbot.Part then idx = i; break end end
+        PVP.Aimbot.Part = parts[(idx % #parts) + 1]
+        if TabContents[CurrentActiveTag] then safe(TabContents[CurrentActiveTag]) end
+    end)
+    _G.MT3HUB:AddBtn("Aimbot FOV: " .. PVP.Aimbot.FOV, function()
+        local opts = {100, 150, 200, 250, 300, 400, 500}
+        local idx = 1
+        for i, v in ipairs(opts) do if v == PVP.Aimbot.FOV then idx = i; break end end
+        PVP.Aimbot.FOV = opts[(idx % #opts) + 1]
+        if TabContents[CurrentActiveTag] then safe(TabContents[CurrentActiveTag]) end
+    end)
+    _G.MT3HUB:AddBtn("Team Check", function(v) PVP.Aimbot.TeamCheck = v end, true, PVP.Aimbot.TeamCheck)
+    _G.MT3HUB:AddBtn("Silent Aim", function(v) PVP.SilentAim.Enabled = v end, true, PVP.SilentAim.Enabled)
+    _G.MT3HUB:AddBtn("Player ESP (F4)", function(v) PVP.ESP.Enabled = v; if not v then clearESP() end end, true, PVP.ESP.Enabled)
+    _G.MT3HUB:AddBtn("ESP Range: " .. PVP.ESP.MaxDist, function()
+        local opts = {500, 1000, 2000, 3000, 5000, 0}
+        local idx = 1
+        for i, v in ipairs(opts) do if v == PVP.ESP.MaxDist then idx = i; break end end
+        PVP.ESP.MaxDist = opts[(idx % #opts) + 1]
+        if TabContents[CurrentActiveTag] then safe(TabContents[CurrentActiveTag]) end
+    end)
+    _G.MT3HUB:AddBtn("Fruit ESP", function(v) PVP.FruitESP.Enabled = v; if not v then clearFruitESP() end end, true, PVP.FruitESP.Enabled)
+    _G.MT3HUB:AddBtn("Hitbox Expander", function(v)
+        PVP.HitboxExpander.Enabled = v
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= Player then
+                local c = getTargetChar(plr)
+                if c then
+                    for _, part in ipairs(c:GetChildren()) do
+                        if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                            safe(function()
+                                part.Size = v and Vector3.new(8, 8, 8) or Vector3.new(2, 2, 1)
+                            end)
+                        end
+                    end
+                end
+            end
+        end
+    end, true, PVP.HitboxExpander.Enabled)
+    _G.MT3HUB:AddBtn("Auto Combo (F6)", function(v)
+        PVP.AutoCombo.Enabled = v
+        if v then task.spawn(runAutoCombo) end
+    end, true, PVP.AutoCombo.Enabled)
+end)
+
+_G.MT3HUB:AddTab(2, "Info")
+_G.MT3HUB:SetTabContent(2, function()
+    _G.MT3HUB:Clear()
+    _G.MT3HUB:AddLabel("📌 INFO")
+    _G.MT3HUB:AddLabel("By: MT3 MG DE ENGENHEIRO AND ZYXX👑")
+    _G.MT3HUB:AddLabel("Discord:")
+    _G.MT3HUB:AddLabel(DISCORD_LINK)
+
+    _G.MT3HUB:AddBtn("Copy Discord Link", function()
+        local ok = copyDiscordLink()
+        PlaySound(6026987522, 0.4)
+        local notify = Instance.new("TextLabel")
+        notify.Size = UDim2.new(0, 220, 0, 40)
+        notify.Position = UDim2.new(0.5, -110, 0, 100)
+        notify.BackgroundColor3 = ok and Color3.fromRGB(0, 150, 80) or Color3.fromRGB(200, 50, 50)
+        notify.Text = ok and "✅ Discord link copied!" or "❌ Copy failed"
+        notify.Font = Enum.Font.GothamBold
+        notify.TextSize = 13
+        notify.TextColor3 = Color3.new(1, 1, 1)
+        notify.Parent = getGuiParent()
+        round(notify, UDim.new(0, 10))
+        task.delay(2, function()
+            if notify then notify:Destroy() end
+        end)
+    end)
+
+    _G.MT3HUB:AddBtn("Join Discord", function()
+        showDiscordModal()
+    end)
+
+    _G.MT3HUB:AddLabel("")
+    _G.MT3HUB:AddLabel("Version: MT3 PVP v2.0 FINAL")
+    _G.MT3HUB:AddLabel("UI: MT3 HUB Core + Camlock")
+    _G.MT3HUB:AddLabel("Status: ✅ Active")
+end)
+
+-- INIT
+task.spawn(function()
+    task.wait(0.4)
+    if CreatedTabs[1] then
+        HighlightTab(1)
+        if TabContents[1] then safe(TabContents[1]) end
+    end
+end)
+
+task.spawn(function()
+    task.wait(1.5)
+    safe(showDiscordModal)
+end)
+
+game:BindToClose(function()
+    safe(clearESP)
+    safe(clearFruitESP)
+end)
+
+print("[MT3 HUB] ✅ Loaded successfully! v2.0 FINAL")
